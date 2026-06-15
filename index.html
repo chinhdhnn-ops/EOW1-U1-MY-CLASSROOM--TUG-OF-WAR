@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Classroom Tug of War - Game Đối Kháng</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f0f3f5;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Thanh thông tin phía trên */
+        #top-bar {
+            height: 12vh;
+            background: #2c3e50;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 50px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .team-score {
+            font-size: 2rem;
+            font-weight: bold;
+            padding: 10px 25px;
+            border-radius: 30px;
+        }
+
+        .blue-score { background-color: #3498db; }
+        .red-score { background-color: #e74c3c; }
+
+        #timer {
+            font-size: 3rem;
+            font-weight: bold;
+            background: #f1c40f;
+            color: #2c3e50;
+            padding: 5px 30px;
+            border-radius: 15px;
+            min-width: 150px;
+            text-align: center;
+        }
+
+        /* Khu vực kéo co ở chính giữa */
+        #tug-of-war-container {
+            height: 15vh;
+            background: #e1e8ed;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 5px solid #bdc3c7;
+        }
+
+        #rope {
+            width: 80%;
+            height: 15px;
+            background: #d35400;
+            border-radius: 10px;
+            position: relative;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.4);
+        }
+
+        #marker {
+            width: 40px;
+            height: 40px;
+            background: #f1c40f;
+            border: 4px solid #2c3e50;
+            border-radius: 50%;
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: left 0.3s ease;
+        }
+
+        .tug-avatar {
+            font-size: 3rem;
+            position: absolute;
+            top: -20px;
+            transition: left 0.3s ease;
+        }
+        #blue-avatar { left: calc(50% - 80px); }
+        #red-avatar { left: calc(50% + 40px); }
+
+        /* Màn hình chơi chia đôi */
+        #game-play-area {
+            display: flex;
+            flex: 1;
+            height: 73vh;
+        }
+
+        .game-side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+            padding: 20px;
+            position: relative;
+        }
+
+        #blue-side { background-color: #ebf5fb; border-right: 4px dashed #bdc3c7; }
+        #red-side { background-color: #fdf2f2; }
+
+        .food-image-container {
+            width: 220px;
+            height: 220px;
+            background: white;
+            border-radius: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 7rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            border: 5px solid;
+        }
+        #blue-side .food-image-container { border-color: #3498db; }
+        #red-side .food-image-container { border-color: #e74c3c; }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 85%;
+            max-width: 500px;
+        }
+
+        .btn-option {
+            padding: 20px 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            color: white;
+            box-shadow: 0 6px 0 var(--shadow-color);
+            transition: all 0.1s ease;
+            text-transform: capitalize;
+        }
+
+        #blue-side .btn-option {
+            background-color: #3498db;
+            --shadow-color: #2980b9;
+        }
+        #red-side .btn-option {
+            background-color: #e74c3c;
+            --shadow-color: #c0392b;
+        }
+
+        .btn-option:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 var(--shadow-color);
+        }
+
+        /* Hiệu ứng Đúng / Sai */
+        .btn-correct {
+            animation: flash-green 0.3s ease;
+        }
+        .btn-wrong {
+            animation: flash-red 0.3s ease;
+        }
+
+        @keyframes flash-green {
+            0%, 100% { background-color: #2ecc71 !important; }
+        }
+        @keyframes flash-red {
+            0%, 100% { background-color: #95a5a6 !important; transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+        }
+
+        /* Màn hình kết thúc game */
+        #overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        #overlay.show {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        #overlay h1 { font-size: 4rem; margin-bottom: 20px; text-shadow: 0 5px 10px rgba(0,0,0,0.5); }
+        #overlay button {
+            padding: 15px 40px; font-size: 1.8rem; font-weight: bold;
+            background: #2ecc71; color: white; border: none; border-radius: 10px;
+            cursor: pointer; box-shadow: 0 5px 0 #27ae60;
+        }
+        #overlay button:active { transform: translateY(3px); box-shadow: 0 2px 0 #27ae60; }
+
+        /* Thông báo bật âm thanh do trình duyệt chặn tự phát nhạc */
+        #sound-hint {
+            position: fixed;
+            left: 50%;
+            bottom: 14px;
+            transform: translateX(-50%);
+            z-index: 90;
+            background: rgba(44, 62, 80, 0.94);
+            color: white;
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 1rem;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+        }
+
+        #sound-hint.hidden {
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="top-bar">
+        <div class="team-score blue-score">TEAM 1: <span id="score-blue-txt">0</span></div>
+        <div id="timer">00:45</div>
+        <div class="team-score red-score">TEAM 2: <span id="score-red-txt">0</span></div>
+    </div>
+
+    <div id="tug-of-war-container">
+        <div id="blue-avatar" class="tug-avatar">👦🏽</div>
+        <div id="rope">
+            <div id="marker"></div>
+        </div>
+        <div id="red-avatar" class="tug-avatar">👦🏻</div>
+    </div>
+
+    <div id="game-play-area">
+        <div id="blue-side" class="game-side">
+            <div class="food-image-container" id="blue-img">🖊️</div>
+            <div class="options-grid" id="blue-options">
+                </div>
+        </div>
+
+        <div id="red-side" class="game-side">
+            <div class="food-image-container" id="red-img">🖊️</div>
+            <div class="options-grid" id="red-options">
+                </div>
+        </div>
+    </div>
+
+    <div id="overlay">
+        <h1 id="winner-text">TEAM 1 WINS!</h1>
+        <button onclick="resetGame()">PLAY AGAIN</button>
+    </div>
+
+    <div id="sound-hint">🔊 Chạm hoặc click để bật nhạc và âm thanh</div>
+
+    <script>
+        // Kho dữ liệu từ vựng chủ đề My Classroom (Sử dụng Emoji làm hình ảnh trực quan)
+        const foodData = [
+            { emoji: '🖊️', name: 'a pen', options: ['a pen', 'a pencil', 'a crayon', 'paper'] },
+            { emoji: '✏️', name: 'a pencil', options: ['a pencil', 'a pen', 'a book', 'a chair'] },
+            { emoji: '🖍️', name: 'a crayon', options: ['a crayon', 'a pencil', 'a map', 'paper'] },
+            { emoji: '🕒', name: 'a clock', options: ['a clock', 'a computer', 'a chair', 'a map'] },
+            { emoji: '🗺️', name: 'a map', options: ['a map', 'a clock', 'a book', 'a computer'] },
+            { emoji: '🪑', name: 'a chair', options: ['a chair', 'a computer', 'a pencil', 'a book'] },
+            { emoji: '💻', name: 'a computer', options: ['a computer', 'a clock', 'a map', 'a pen'] },
+            { emoji: '📘', name: 'a book', options: ['a book', 'paper', 'a chair', 'a crayon'] },
+            { emoji: '📄', name: 'paper', options: ['paper', 'a book', 'a pen', 'a clock'] }
+        ];
+
+        // ==================== HỆ THỐNG ÂM THANH ====================
+        // Âm thanh được tạo trực tiếp bằng Web Audio API, không cần file MP3 ngoài.
+        let audioContext = null;
+        let masterGain = null;
+        let musicGain = null;
+        let effectGain = null;
+        let musicTimer = null;
+        let musicStep = 0;
+        let soundEnabled = false;
+
+        function initAudio() {
+            if (!audioContext) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return false;
+
+                audioContext = new AudioContextClass();
+
+                masterGain = audioContext.createGain();
+                musicGain = audioContext.createGain();
+                effectGain = audioContext.createGain();
+
+                masterGain.gain.value = 0.75;
+                musicGain.gain.value = 0.12;
+                effectGain.gain.value = 0.50;
+
+                musicGain.connect(masterGain);
+                effectGain.connect(masterGain);
+                masterGain.connect(audioContext.destination);
+            }
+
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            soundEnabled = true;
+            const hint = document.getElementById('sound-hint');
+            if (hint) {
+                hint.classList.add('hidden');
+                setTimeout(() => hint.style.display = 'none', 400);
+            }
+
+            startBackgroundMusic();
+            return true;
+        }
+
+        // Tạo một nốt nhạc ngắn với hiệu ứng nhỏ dần.
+        function playTone(frequency, startDelay, duration, type, volume, outputNode) {
+            if (!audioContext || !soundEnabled) return;
+
+            const startTime = audioContext.currentTime + (startDelay || 0);
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+
+            oscillator.type = type || 'sine';
+            oscillator.frequency.setValueAtTime(frequency, startTime);
+
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.exponentialRampToValueAtTime(Math.max(volume || 0.1, 0.0002), startTime + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+            oscillator.connect(gain);
+            gain.connect(outputNode || effectGain);
+            oscillator.start(startTime);
+            oscillator.stop(startTime + duration + 0.03);
+        }
+
+        // Âm "ting" khi chọn đúng.
+        function playCorrectSound() {
+            if (!initAudio()) return;
+            playTone(880, 0, 0.10, 'sine', 0.32, effectGain);
+            playTone(1320, 0.07, 0.16, 'sine', 0.27, effectGain);
+            playTone(1760, 0.14, 0.12, 'triangle', 0.16, effectGain);
+        }
+
+        // Âm báo sai kiểu game show: ba nốt đi xuống, rõ nhưng không bị chói tai.
+        function playWrongSound() {
+            if (!initAudio()) return;
+
+            playTone(392.00, 0.00, 0.12, 'triangle', 0.26, effectGain);
+            playTone(293.66, 0.09, 0.14, 'triangle', 0.24, effectGain);
+            playTone(196.00, 0.18, 0.20, 'sine', 0.22, effectGain);
+            playTone(98.00, 0.22, 0.18, 'square', 0.07, effectGain);
+        }
+
+        // Một nhịp nhạc nền ngắn, lặp nhanh để tạo cảm giác thi đấu gay cấn.
+        function playMusicStep() {
+            if (!audioContext || !soundEnabled || audioContext.state !== 'running') return;
+
+            const bassNotes = [110, 110, 130.81, 98, 110, 146.83, 130.81, 98];
+            const leadNotes = [440, 523.25, 493.88, 587.33];
+            const bass = bassNotes[musicStep % bassNotes.length];
+
+            playTone(bass, 0, 0.20, 'square', 0.12, musicGain);
+            playTone(bass * 2, 0.08, 0.10, 'triangle', 0.045, musicGain);
+
+            if (musicStep % 2 === 1) {
+                const lead = leadNotes[Math.floor(musicStep / 2) % leadNotes.length];
+                playTone(lead, 0.02, 0.09, 'triangle', 0.045, musicGain);
+            }
+
+            // Nhịp gõ cao giống tiếng hi-hat.
+            playTone(1800 + (musicStep % 3) * 250, 0, 0.035, 'square', 0.018, musicGain);
+            musicStep++;
+        }
+
+        function startBackgroundMusic() {
+            if (!audioContext || !soundEnabled || musicTimer) return;
+            playMusicStep();
+            musicTimer = setInterval(playMusicStep, 360);
+        }
+
+        function stopBackgroundMusic() {
+            if (musicTimer) {
+                clearInterval(musicTimer);
+                musicTimer = null;
+            }
+        }
+
+        function playVictorySound() {
+            if (!audioContext || !soundEnabled) return;
+            [523.25, 659.25, 783.99, 1046.50].forEach((note, index) => {
+                playTone(note, index * 0.10, 0.22, 'triangle', 0.20, effectGain);
+            });
+        }
+
+        // Trình duyệt chỉ cho phát nhạc sau thao tác đầu tiên của người dùng.
+        document.addEventListener('pointerdown', initAudio, { once: true });
+        document.addEventListener('keydown', initAudio, { once: true });
+
+        let scoreBlue = 0;
+        let scoreRed = 0;
+        let ropePosition = 50; // Vị trí trung tâm (50%)
+        let timeLeft = 45; // Thời gian chơi (giây)
+        let gameInterval;
+        let currentBlueQuestion, currentRedQuestion;
+
+        // Trộn mảng ngẫu nhiên
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        // Tạo câu hỏi mới cho từng bên độc lập
+        function generateQuestion(team) {
+            const randomItem = foodData[Math.floor(Math.random() * foodData.length)];
+            const shuffledOptions = shuffle([...randomItem.options]);
+
+            if (team === 'blue') {
+                currentBlueQuestion = randomItem;
+                document.getElementById('blue-img').innerText = randomItem.emoji;
+                const container = document.getElementById('blue-options');
+                container.innerHTML = '';
+                shuffledOptions.forEach(opt => {
+                    container.innerHTML += `<button class="btn-option" onclick="checkAnswer('blue', '${opt}', this)">${opt}</button>`;
+                });
+            } else {
+                currentRedQuestion = randomItem;
+                document.getElementById('red-img').innerText = randomItem.emoji;
+                const container = document.getElementById('red-options');
+                container.innerHTML = '';
+                shuffledOptions.forEach(opt => {
+                    container.innerHTML += `<button class="btn-option" onclick="checkAnswer('red', '${opt}', this)">${opt}</button>`;
+                });
+            }
+        }
+
+        // Kiểm tra đáp án khi người chơi chạm/click
+        function checkAnswer(team, selected, element) {
+            const currentQuestion = (team === 'blue') ? currentBlueQuestion : currentRedQuestion;
+            
+            if (selected === currentQuestion.name) {
+                // Nếu ĐÚNG
+                playCorrectSound();
+                element.classList.add('btn-correct');
+                element.closest('.options-grid').querySelectorAll('button').forEach(button => button.disabled = true);
+                if (team === 'blue') {
+                    scoreBlue++;
+                    ropePosition -= 3; // Kéo dây về bên trái (Xanh)
+                    document.getElementById('score-blue-txt').innerText = scoreBlue;
+                } else {
+                    scoreRed++;
+                    ropePosition += 3; // Kéo dây về bên phải (Đỏ)
+                    document.getElementById('score-red-txt').innerText = scoreRed;
+                }
+                
+                // Cập nhật vị trí dây thừng trên UI
+                updateRopeUI();
+
+                // Chờ hiệu ứng chạy xong rồi đổi câu hỏi mới
+                setTimeout(() => {
+                    generateQuestion(team);
+                }, 200);
+            } else {
+                // Nếu SAI
+                playWrongSound();
+                element.classList.add('btn-wrong');
+                setTimeout(() => element.classList.remove('btn-wrong'), 300);
+            }
+        }
+
+        // Cập nhật thanh kéo co
+        function updateRopeUI() {
+            // Giới hạn không cho marker chạy ra khỏi thanh kéo co
+            if (ropePosition < 10) ropePosition = 10;
+            if (ropePosition > 90) ropePosition = 90;
+
+            document.getElementById('marker').style.left = ropePosition + '%';
+            document.getElementById('blue-avatar').style.left = `calc(${ropePosition}% - 80px)`;
+            document.getElementById('red-avatar').style.left = `calc(${ropePosition}% + 40px)`;
+        }
+
+        // Đếm ngược thời gian
+        function startTimer() {
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = `00:${timeLeft < 10 ? '0' + timeLeft : timeLeft}`;
+                
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        // Kết thúc trò chơi
+        function endGame() {
+            clearInterval(gameInterval);
+            stopBackgroundMusic();
+            playVictorySound();
+            let winnerText = "";
+            
+            if (ropePosition < 50) {
+                winnerText = "🎉 TEAM 1 WINS! 🎉";
+            } else if (ropePosition > 50) {
+                winnerText = "🎉 TEAM 2 WINS! 🎉";
+            } else {
+                winnerText = "🤝 IT'S A DRAW! 🤝";
+            }
+
+            document.getElementById('winner-text').innerText = winnerText;
+            document.getElementById('overlay').classList.add('show');
+        }
+
+        // Reset game / Bắt đầu chơi mới
+        function resetGame() {
+            scoreBlue = 0;
+            scoreRed = 0;
+            ropePosition = 50;
+            timeLeft = 45;
+            
+            document.getElementById('score-blue-txt').innerText = "0";
+            document.getElementById('score-red-txt').innerText = "0";
+            document.getElementById('timer').innerText = "00:45";
+            document.getElementById('overlay').classList.remove('show');
+            
+            updateRopeUI();
+            generateQuestion('blue');
+            generateQuestion('red');
+            clearInterval(gameInterval);
+            startTimer();
+
+            // Nếu người chơi đã cho phép âm thanh, tiếp tục nhạc nền khi chơi lại.
+            if (soundEnabled) {
+                startBackgroundMusic();
+            }
+        }
+
+        // Tự động kích hoạt game khi mở trang web
+        window.onload = resetGame;
+    </script>
+</body>
+</html>
